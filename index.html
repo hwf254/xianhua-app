@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>願</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{--bg:#0b0f14;--fg:#e8e2d4;--dim:#8a8577;--gold:#d9b46a;--line:#232a33}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+  body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}
+  .screen{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;max-width:480px;width:100%;margin:0 auto}
+  .screen.on{display:flex}
+  h1{font-weight:400;letter-spacing:.3em;color:var(--gold);margin:0;font-size:22px}
+  .card{width:100%;border:1px solid var(--line);border-radius:16px;padding:22px 18px;cursor:pointer}
+  .wish{font-size:24px;line-height:1.6}
+  .wish.empty{color:var(--dim);font-size:17px}
+  .plan{font-size:15px;color:var(--dim);line-height:1.7;margin-top:12px}
+  .plan b{color:var(--fg);font-weight:400}
+  button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:14px 22px;cursor:pointer}
+  button.main{border-color:var(--gold);color:var(--gold);font-size:18px;padding:16px 30px}
+  button.ghost{border:none;color:var(--dim);font-size:14px;padding:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .small{font-size:13px;color:var(--dim);line-height:1.7}
+  .step{font-size:13px;letter-spacing:.2em;color:var(--dim)}
+  .big{font-size:22px;line-height:1.8}
+  .prompt{font-size:18px;line-height:1.8;color:var(--dim);min-height:3.6em;transition:opacity 1.2s}
+  .timer{font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .orb{width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle,rgba(217,180,106,.35),rgba(217,180,106,.05) 70%);
+    animation:breathe 10s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(.75);opacity:.6}45%{transform:scale(1);opacity:1}}
+  textarea,input{width:100%;font:inherit;font-size:18px;color:var(--fg);background:#11161d;border:1px solid var(--line);border-radius:12px;padding:14px;resize:none}
+  textarea:focus,input:focus{outline:none;border-color:var(--gold)}
+  .nav{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px}
+</style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<section class="screen on" id="home">
+  <h1>願</h1>
+  <div class="card" onclick="go('edit')">
+    <div class="wish" id="wishText"></div>
+    <div class="plan" id="planText"></div>
+  </div>
+  <button class="main" onclick="startFull()">今晚練習・約 6 分鐘</button>
+  <div class="row">
+    <button onclick="startBreathOnly()">只數息 3 分鐘</button>
+  </div>
+  <div class="small" id="countText"></div>
+  <button class="ghost" onclick="go('about')">這是怎麼運作的？</button>
+</section>
+
+<!-- 編輯願 -->
+<section class="screen" id="edit">
+  <div class="step">你的願</div>
+  <textarea id="wishInput" rows="2" placeholder="一句話，例：我要有＿＿＿"></textarea>
+  <div class="small">只存在這支手機裡，不會傳到任何地方。</div>
+  <div class="step" style="margin-top:10px">如果……我就……（可留白）</div>
+  <textarea id="planInput" rows="2" placeholder="練習時想到再填"></textarea>
+  <div class="row">
+    <button class="main" onclick="saveEdit()">存好</button>
+    <button class="ghost" onclick="go('home')">取消</button>
+  </div>
+</section>
+
+<!-- 練習中（共用一個畫面） -->
+<section class="screen" id="run">
+  <button class="ghost nav" onclick="stopRun()">✕ 結束</button>
+  <div class="step" id="runStep"></div>
+  <div class="orb" id="runOrb"></div>
+  <div class="big" id="runBig"></div>
+  <div class="prompt" id="runPrompt"></div>
+  <div class="timer" id="runTimer"></div>
+  <button class="ghost" id="runSkip" onclick="nextPhase()">下一步 →</button>
+</section>
+
+<!-- P：配一句 -->
+<section class="screen" id="plan">
+  <div class="step">第 5 步・計畫</div>
+  <div class="big">幫剛剛那個障礙<br>配一句話</div>
+  <input id="ifInput" placeholder="如果……">
+  <input id="thenInput" placeholder="我就……">
+  <div class="small">不想打字也沒關係，在心裡說一遍就算數。</div>
+  <div class="row">
+    <button class="main" onclick="savePlan()">好了</button>
+    <button class="ghost" onclick="savePlan(true)">在心裡說過了</button>
+  </div>
+</section>
+
+<!-- 收尾 -->
+<section class="screen" id="end">
+  <div class="big">數息時，<br>大概數到幾就跑掉了？</div>
+  <div class="row">
+    <button onclick="finish('1-3')">1–3</button>
+    <button onclick="finish('4-6')">4–6</button>
+    <button onclick="finish('7-10')">7–10</button>
+    <button onclick="finish('滿一輪')">數完一輪</button>
+  </div>
+  <div class="small">跑掉很正常，拉回來那一下才是練習本身。</div>
+  <button class="ghost" onclick="finish('')">不記，直接睡</button>
+</section>
+
+<!-- 晚安 -->
+<section class="screen" id="night">
+  <div class="orb"></div>
+  <div class="big">晚安。<br>願已經放下去了，<br>接下來交給你明天的手腳。</div>
+  <button class="ghost" onclick="go('home')">回首頁</button>
+</section>
+
+<!-- 說明 -->
+<section class="screen" id="about">
+  <div class="step">這是怎麼運作的</div>
+  <div class="small" style="text-align:left;font-size:15px">
+    這套流程叫 <b style="color:var(--fg)">WOOP</b>，是心理學家歐廷珍（Gabriele Oettingen）研究出來的。<br><br>
+    她的研究發現：<b style="color:var(--fg)">只想像美好結果</b>，人反而比較不會去行動，因為腦袋以為已經得到了。
+    把「心裡的障礙」和「如果…我就…」接在後面，效果比較好。<br><br>
+    W 願望 → O 畫面 → O 障礙 → P 計畫<br><br>
+    換成了凡的話：發願之後，還要做工。
+  </div>
+  <button class="ghost" onclick="go('home')">← 回去</button>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('xh_'+k); return v===null? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ localStorage.setItem('xh_'+k, JSON.stringify(v)) }
+};
+
+function go(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id===id));
+  if(id==='home') renderHome();
+  if(id==='edit'){ $('wishInput').value = store.get('wish',''); $('planInput').value = store.get('plan',''); }
+}
+
+function renderHome(){
+  const w = store.get('wish','');
+  $('wishText').textContent = w || '點這裡，寫下你的願';
+  $('wishText').className = 'wish' + (w ? '' : ' empty');
+  const p = store.get('plan','');
+  $('planText').innerHTML = p ? '我的一句：<b></b>' : '';
+  if(p) $('planText').querySelector('b').textContent = p;
+  const n = store.get('log',[]).length;
+  $('countText').textContent = n ? `已經練過 ${n} 次` : '';
+}
+
+function saveEdit(){
+  store.set('wish', $('wishInput').value.trim());
+  store.set('plan', $('planInput').value.trim());
+  go('home');
+}
+
+/* ---------- 聲音、震動、螢幕常亮 ---------- */
+let ac = null, wakeLock = null;
+function chime(){
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const t = ac.currentTime;
+    [528, 792].forEach((f,i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18/(i+1), t+0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+3.5);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+3.6);
+    });
+  }catch(e){}
+  if(navigator.vibrate) navigator.vibrate(120);
+}
+async function keepAwake(on){
+  try{
+    if(on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    if(!on && wakeLock){ wakeLock.release(); wakeLock = null; }
+  }catch(e){}
+}
+
+/* ---------- 練習流程 ---------- */
+const PHASES = {
+  breath: { step:'第 1 步・數息', sec:180, orb:true,
+    big:'', prompts:['自然呼吸，不用控制','每次吐氣，心裡數一個數字','一數到十，再從一開始','數亂了、跑掉了，回到一就好','不用數得好，只要數'] },
+  wish:   { step:'第 2 步・願', sec:30, orb:false, big:'@wish',
+    prompts:['在心裡，慢慢說三遍','不用急'] },
+  picture:{ step:'第 3 步・畫面', sec:75, orb:true, big:'',
+    prompts:['閉上眼睛，想像它已經實現的那一刻','你站在哪裡？','手上拿著什麼？','誰在你身邊？','空氣聞起來像什麼？','那一刻，身體是什麼感覺？','越具體越好，慢慢看'] },
+  block:  { step:'第 4 步・障礙', sec:45, orb:false, big:'在我自己身上，<br>最可能擋住這件事的<br>是什麼？',
+    prompts:['不是外面的條件、不是別人','是你自己的某個習慣、念頭或感覺','想到一個就夠了，不用說出來'] }
+};
+const FULL = ['breath','wish','picture','block'];
+let queue = [], cur = null, left = 0, tick = null, promptTick = null, mode = 'full';
+
+function startFull(){
+  if(!store.get('wish','')){ go('edit'); return; }
+  mode = 'full'; queue = FULL.slice(); begin();
+}
+function startBreathOnly(){ mode = 'breath'; queue = ['breath']; begin(); }
+
+function begin(){ chime(); keepAwake(true); go('run'); nextPhase(true); }
+
+function nextPhase(first){
+  clearInterval(tick); clearInterval(promptTick);
+  if(!first) chime();
+  const id = queue.shift();
+  if(!id){ keepAwake(false); go(mode==='full' ? 'plan' : 'end'); return; }
+  cur = PHASES[id]; left = cur.sec;
+  $('runStep').textContent = mode==='full' ? cur.step : '數息';
+  $('runOrb').style.display = cur.orb ? '' : 'none';
+  const big = cur.big==='@wish' ? escapeHtml(store.get('wish','')) : cur.big;
+  $('runBig').innerHTML = big;
+  let pi = 0; showPrompt(cur.prompts[0]);
+  const every = Math.max(8, Math.floor(cur.sec / cur.prompts.length));
+  promptTick = setInterval(() => { pi++; if(pi < cur.prompts.length) showPrompt(cur.prompts[pi]); }, every*1000);
+  renderTimer();
+  tick = setInterval(() => { left--; renderTimer(); if(left<=0) nextPhase(); }, 1000);
+}
+function showPrompt(t){
+  const el = $('runPrompt'); el.style.opacity = 0;
+  setTimeout(() => { el.textContent = t; el.style.opacity = 1; }, 600);
+}
+function renderTimer(){
+  const m = Math.floor(left/60), s = String(left%60).padStart(2,'0');
+  $('runTimer').textContent = `${m}:${s}`;
+}
+function stopRun(){ clearInterval(tick); clearInterval(promptTick); queue = []; keepAwake(false); go('home'); }
+
+function savePlan(silent){
+  const a = $('ifInput').value.trim(), b = $('thenInput').value.trim();
+  if(!silent && (a || b)) store.set('plan', `如果${a.replace(/^如果/,'')}，我就${b.replace(/^我就/,'')}`);
+  $('ifInput').value = ''; $('thenInput').value = '';
+  go('end');
+}
+function finish(count){
+  const log = store.get('log',[]);
+  log.push({ d: new Date().toLocaleDateString('sv'), m: mode, c: count });
+  store.set('log', log);
+  go('night');
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && $('run').classList.contains('on')) keepAwake(true); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+renderHome();
+</script>
+</body>
+</html>
